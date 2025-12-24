@@ -1,0 +1,103 @@
+// reDB Products Protocol
+//
+// Defines the wire protocol for data product operations
+// including catalog discovery and schema retrieval.
+//
+// NOTICE: This is a placeholder proto file for development purposes.
+// Before production, this gRPC protocol will be replaced with the
+// reDB Data Mesh protocol. The public SDK API remains unchanged.
+
+syntax = "proto3";
+
+package redb.products.v1;
+
+option go_package = "github.com/redb/redb-mesh/gen/go/redb/products/v1;productsv1";
+
+// Service for product catalog operations
+service ProductService {
+  // List available data products
+  rpc ListProducts(ListProductsRequest) returns (ListProductsResponse);
+
+  // Get a specific product
+  rpc GetProduct(GetProductRequest) returns (GetProductResponse);
+
+  // Get product schema
+  rpc GetSchema(GetSchemaRequest) returns (GetSchemaResponse);
+}
+
+// Request to list products
+message ListProductsRequest {
+  // Filter by domain
+  optional string domain = 1;
+
+  // Filter by tags
+  repeated string tags = 2;
+
+  // Filter by capability
+  optional string capability = 3;
+
+  // Pagination
+  optional int32 page_size = 4;
+  optional string page_token = 5;
+}
+
+// Response with product list
+message ListProductsResponse {
+  repeated DataProduct products = 1;
+  optional string next_page_token = 2;
+}
+
+// Request to get a product
+message GetProductRequest {
+  string name = 1;
+}
+
+// Response with product details
+message GetProductResponse {
+  DataProduct product = 1;
+}
+
+// Request to get schema
+message GetSchemaRequest {
+  string product_name = 1;
+  optional string version = 2;  // Latest if not specified
+}
+
+// Response with schema
+message GetSchemaResponse {
+  ProductSchema schema = 1;
+}
+
+// A data product in the catalog
+message DataProduct {
+  string name = 1;
+  string domain = 2;
+  optional string description = 3;
+  optional string owner = 4;
+  string version = 5;
+  repeated string tags = 6;
+  repeated string capabilities = 7;
+  int64 created_at_timestamp_ms = 8;
+  int64 updated_at_timestamp_ms = 9;
+}
+
+// Schema for a data product
+message ProductSchema {
+  string name = 1;
+  string version = 2;
+  optional string description = 3;
+  repeated SchemaField fields = 4;
+  repeated string key_fields = 5;
+}
+
+// Field in a schema
+message SchemaField {
+  string name = 1;
+  string data_type = 2;
+  optional string description = 3;
+  bool required = 4;
+  optional bytes default_value_json = 5;
+  map<string, string> constraints = 6;
+  string sensitivity = 7;
+}
+

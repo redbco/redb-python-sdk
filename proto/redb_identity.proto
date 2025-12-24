@@ -1,0 +1,143 @@
+// reDB Identity Protocol
+//
+// Defines the wire protocol for identity registration
+// and instance management.
+//
+// NOTICE: This is a placeholder proto file for development purposes.
+// Before production, this gRPC protocol will be replaced with the
+// reDB Data Mesh protocol. The public SDK API remains unchanged.
+
+syntax = "proto3";
+
+package redb.identity.v1;
+
+option go_package = "github.com/redb/redb-mesh/gen/go/redb/identity/v1;identityv1";
+
+// Service for identity operations
+service IdentityService {
+  // Register an instance with the mesh
+  rpc RegisterInstance(RegisterInstanceRequest) returns (RegisterInstanceResponse);
+
+  // Deregister an instance
+  rpc DeregisterInstance(DeregisterInstanceRequest) returns (DeregisterInstanceResponse);
+
+  // Send heartbeat to maintain registration
+  rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+
+  // Refresh identity token
+  rpc RefreshToken(RefreshTokenRequest) returns (RefreshTokenResponse);
+}
+
+// Request to register an instance
+message RegisterInstanceRequest {
+  AppIdentity app_identity = 1;
+  InstanceIdentity instance_identity = 2;
+  repeated string capabilities = 3;
+}
+
+// Application identity
+message AppIdentity {
+  optional string tenant_id = 1;
+  optional string app_id = 2;
+  optional string app_name = 3;
+  string environment = 4;
+  optional string version = 5;
+  map<string, string> build_metadata = 6;
+}
+
+// Instance identity
+message InstanceIdentity {
+  string instance_id = 1;
+  optional string agent_id = 2;
+  optional string agent_role = 3;
+  int64 started_at_timestamp_ms = 4;
+  optional string hostname = 5;
+  map<string, string> metadata = 6;
+}
+
+// Registration response
+message RegisterInstanceResponse {
+  // Mesh-assigned registration ID
+  string registration_id = 1;
+
+  // Registration status
+  RegistrationStatus status = 2;
+
+  // Capabilities acknowledged by mesh
+  repeated string acknowledged_capabilities = 3;
+
+  // Mesh metadata
+  map<string, string> mesh_metadata = 4;
+
+  // Token for subsequent requests
+  optional string access_token = 5;
+
+  // Token expiry
+  optional int64 token_expires_at_timestamp_ms = 6;
+}
+
+// Registration status
+enum RegistrationStatus {
+  REGISTRATION_STATUS_UNSPECIFIED = 0;
+  REGISTRATION_STATUS_REGISTERED = 1;
+  REGISTRATION_STATUS_REJECTED = 2;
+  REGISTRATION_STATUS_PENDING = 3;
+}
+
+// Request to deregister
+message DeregisterInstanceRequest {
+  string registration_id = 1;
+}
+
+// Deregistration response
+message DeregisterInstanceResponse {
+  bool success = 1;
+}
+
+// Heartbeat request
+message HeartbeatRequest {
+  string registration_id = 1;
+  // Optional: current load metrics
+  optional InstanceMetrics metrics = 2;
+}
+
+// Instance metrics for load balancing
+message InstanceMetrics {
+  int32 inflight_tasks = 1;
+  double cpu_usage = 2;
+  double memory_usage = 3;
+}
+
+// Heartbeat response
+message HeartbeatResponse {
+  bool success = 1;
+  // Mesh may request actions
+  optional MeshDirective directive = 2;
+}
+
+// Directives from mesh
+message MeshDirective {
+  DirectiveType type = 1;
+  optional string message = 2;
+}
+
+enum DirectiveType {
+  DIRECTIVE_TYPE_UNSPECIFIED = 0;
+  DIRECTIVE_TYPE_NONE = 1;
+  DIRECTIVE_TYPE_PAUSE = 2;      // Stop accepting new tasks
+  DIRECTIVE_TYPE_RESUME = 3;     // Resume accepting tasks
+  DIRECTIVE_TYPE_SHUTDOWN = 4;   // Graceful shutdown requested
+}
+
+// Token refresh request
+message RefreshTokenRequest {
+  string registration_id = 1;
+  string current_token = 2;
+}
+
+// Token refresh response
+message RefreshTokenResponse {
+  string access_token = 1;
+  int64 expires_at_timestamp_ms = 2;
+}
+

@@ -1,0 +1,164 @@
+// reDB Context Protocol
+//
+// Defines the wire protocol for context operations between
+// the SDK and the reDB mesh.
+//
+// NOTICE: This is a placeholder proto file for development purposes.
+// Before production, this gRPC protocol will be replaced with the
+// reDB Data Mesh protocol. The public SDK API remains unchanged.
+
+syntax = "proto3";
+
+package redb.context.v1;
+
+option go_package = "github.com/redb/redb-mesh/gen/go/redb/context/v1;contextv1";
+
+// Service for context operations
+service ContextService {
+  // Fetch a context bundle from the mesh
+  rpc FetchContext(FetchContextRequest) returns (FetchContextResponse);
+
+  // Stream context updates (for reactive patterns)
+  rpc WatchContext(WatchContextRequest) returns (stream ContextUpdate);
+}
+
+// Request to fetch context
+message FetchContextRequest {
+  // View identifier (e.g., "support_case_v3")
+  string view = 1;
+
+  // Keys identifying the context instance
+  map<string, string> keys = 2;
+
+  // Declared purpose for access
+  string purpose = 3;
+
+  // Optional: point-in-time for historical context
+  optional int64 as_of_timestamp_ms = 4;
+
+  // Optional: maximum acceptable staleness
+  optional int64 freshness_ms = 5;
+
+  // Whether to include provenance
+  bool include_provenance = 6;
+
+  // Correlation ID for tracing
+  optional string correlation_id = 7;
+}
+
+// Response containing the context bundle
+message FetchContextResponse {
+  // The view that was fetched
+  string view = 1;
+
+  // Keys used
+  map<string, string> keys = 2;
+
+  // Purpose declared
+  string purpose = 3;
+
+  // Schema information
+  SchemaInfo schema = 4;
+
+  // Field values (encoded as JSON for flexibility)
+  bytes data_json = 5;
+
+  // Provenance information
+  Provenance provenance = 6;
+
+  // Snapshot timestamp
+  int64 snapshot_timestamp_ms = 7;
+
+  // Data freshness
+  optional int64 freshness_ms = 8;
+
+  // Warnings (e.g., partial data, stale data)
+  repeated string warnings = 9;
+}
+
+// Schema information for a context bundle
+message SchemaInfo {
+  string view = 1;
+  string version = 2;
+  repeated FieldMetadata fields = 3;
+  optional string description = 4;
+}
+
+// Metadata for a single field
+message FieldMetadata {
+  string name = 1;
+  string data_type = 2;
+  SensitivityLevel sensitivity = 3;
+  MaskingType masking = 4;
+  optional string masking_reason = 5;
+  optional string semantic_type = 6;
+  optional string source = 7;
+  bool is_nullable = 8;
+}
+
+// Sensitivity levels
+enum SensitivityLevel {
+  SENSITIVITY_UNSPECIFIED = 0;
+  SENSITIVITY_PUBLIC = 1;
+  SENSITIVITY_INTERNAL = 2;
+  SENSITIVITY_CONFIDENTIAL = 3;
+  SENSITIVITY_RESTRICTED = 4;
+  SENSITIVITY_PRIVILEGED = 5;
+}
+
+// Masking types
+enum MaskingType {
+  MASKING_NONE = 0;
+  MASKING_REDACTED = 1;
+  MASKING_HASHED = 2;
+  MASKING_TRUNCATED = 3;
+  MASKING_GENERALIZED = 4;
+  MASKING_NOISE_ADDED = 5;
+  MASKING_OMITTED = 6;
+}
+
+// Provenance information
+message Provenance {
+  repeated ProvenanceSource sources = 1;
+  int64 assembled_at_timestamp_ms = 2;
+  optional string mesh_version = 3;
+  optional string request_id = 4;
+  repeated string policies_applied = 5;
+}
+
+// Source in provenance chain
+message ProvenanceSource {
+  string system = 1;
+  optional string dataset = 2;
+  optional int64 timestamp_ms = 3;
+  optional string version = 4;
+}
+
+// Request to watch context for updates
+message WatchContextRequest {
+  string view = 1;
+  map<string, string> keys = 2;
+  string purpose = 3;
+}
+
+// Context update notification
+message ContextUpdate {
+  // Type of update
+  UpdateType type = 1;
+
+  // Updated context (for DATA updates)
+  optional FetchContextResponse context = 2;
+
+  // Timestamp of the update
+  int64 timestamp_ms = 3;
+}
+
+// Types of context updates
+enum UpdateType {
+  UPDATE_TYPE_UNSPECIFIED = 0;
+  UPDATE_TYPE_DATA = 1;       // Context data changed
+  UPDATE_TYPE_SCHEMA = 2;     // Schema changed
+  UPDATE_TYPE_POLICY = 3;     // Policy changed (may affect masking)
+  UPDATE_TYPE_DELETED = 4;    // Context no longer exists
+}
+

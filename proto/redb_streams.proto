@@ -1,0 +1,170 @@
+// reDB Streams Protocol
+//
+// Defines the wire protocol for stream subscriptions and
+// event-driven agent patterns.
+//
+// NOTICE: This is a placeholder proto file for development purposes.
+// Before production, this gRPC protocol will be replaced with the
+// reDB Data Mesh protocol. The public SDK API remains unchanged.
+
+syntax = "proto3";
+
+package redb.streams.v1;
+
+option go_package = "github.com/redb/redb-mesh/gen/go/redb/streams/v1;streamsv1";
+
+// Service for stream operations
+service StreamService {
+  // Subscribe to an agent pool
+  rpc Subscribe(SubscribeRequest) returns (stream AgentTask);
+
+  // Acknowledge a task
+  rpc Acknowledge(AcknowledgeRequest) returns (AcknowledgeResponse);
+
+  // Reject a task
+  rpc Reject(RejectRequest) returns (RejectResponse);
+
+  // Emit an event
+  rpc Emit(EmitRequest) returns (EmitResponse);
+
+  // Emit batch of events
+  rpc EmitBatch(EmitBatchRequest) returns (EmitBatchResponse);
+}
+
+// Request to subscribe to a pool
+message SubscribeRequest {
+  // Agent pool identifier
+  string pool = 1;
+
+  // Processing purpose
+  string purpose = 2;
+
+  // Maximum concurrent tasks
+  int32 max_inflight = 3;
+
+  // Task timeout in milliseconds
+  optional int64 timeout_ms = 4;
+
+  // Instance identity for load balancing
+  InstanceIdentity instance = 5;
+}
+
+// Instance identity
+message InstanceIdentity {
+  string instance_id = 1;
+  optional string agent_id = 2;
+  optional string agent_role = 3;
+}
+
+// A task assigned to an agent
+message AgentTask {
+  // Unique task identifier
+  string task_id = 1;
+
+  // The triggering event
+  EventBundle event = 2;
+
+  // When the task was assigned
+  int64 assigned_at_timestamp_ms = 3;
+
+  // Task deadline
+  optional int64 deadline_timestamp_ms = 4;
+
+  // Attempt number (1-based)
+  int32 attempt = 5;
+
+  // Hints for context expansion
+  map<string, string> context_hints = 6;
+}
+
+// An event bundle
+message EventBundle {
+  string event_id = 1;
+  string event_type = 2;
+  bytes payload_json = 3;
+  EventSource source = 4;
+  int64 produced_at_timestamp_ms = 5;
+  optional string correlation_id = 6;
+  map<string, string> metadata = 7;
+}
+
+// Event source information
+message EventSource {
+  string product = 1;
+  optional string partition = 2;
+  optional string offset = 3;
+  optional int64 timestamp_ms = 4;
+}
+
+// Request to acknowledge a task
+message AcknowledgeRequest {
+  string task_id = 1;
+}
+
+// Acknowledgment response
+message AcknowledgeResponse {
+  bool success = 1;
+}
+
+// Request to reject a task
+message RejectRequest {
+  string task_id = 1;
+  optional string reason = 2;
+  bool allow_retry = 3;
+}
+
+// Rejection response
+message RejectResponse {
+  bool success = 1;
+  bool will_retry = 2;
+}
+
+// Request to emit an event
+message EmitRequest {
+  // Target data product
+  string product = 1;
+
+  // Event payload
+  bytes payload_json = 2;
+
+  // Idempotency key
+  optional string idempotency_key = 3;
+
+  // Correlation ID
+  optional string correlation_id = 4;
+
+  // Additional metadata
+  map<string, string> metadata = 5;
+}
+
+// Emission response
+message EmitResponse {
+  // Emission result
+  EmissionStatus status = 1;
+
+  // Assigned emission ID
+  string emission_id = 2;
+
+  // Error details if failed
+  optional string error_message = 3;
+}
+
+// Emission status
+enum EmissionStatus {
+  EMISSION_STATUS_UNSPECIFIED = 0;
+  EMISSION_STATUS_ACCEPTED = 1;
+  EMISSION_STATUS_REJECTED = 2;
+  EMISSION_STATUS_DUPLICATE = 3;
+}
+
+// Batch emit request
+message EmitBatchRequest {
+  string product = 1;
+  repeated EmitRequest events = 2;
+}
+
+// Batch emit response
+message EmitBatchResponse {
+  repeated EmitResponse results = 1;
+}
+
